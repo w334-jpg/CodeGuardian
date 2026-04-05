@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CodeGuardian - AI 代码守护者</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/theme/dracula.min.css">
+</head>
+<body>
+  <div class="app-container">
+    <!-- Header -->
+    <header class="app-header">
+      <div class="logo">
+        <span class="logo-icon">🛡️</span>
+        <span class="logo-text">CodeGuardian</span>
+      </div>
+      <div class="header-actions">
+        <span class="auto-detect-badge" id="lang-badge">自动检测</span>
+        <button id="analyze-btn" class="primary-btn">
+          <span class="btn-icon">🔍</span>
+          <span>一键分析</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="main-content">
+      <!-- Editor Section -->
+      <section class="editor-section">
+        <div class="section-header">
+          <h2>代码输入</h2>
+          <div class="editor-actions">
+            <button id="clear-btn" class="secondary-btn">清空</button>
+            <button id="sample-btn" class="secondary-btn">加载示例</button>
+          </div>
+        </div>
+        <div class="editor-wrapper">
+          <textarea id="code-editor"></textarea>
+        </div>
+      </section>
+
+      <!-- Results Section -->
+      <section class="results-section" id="results-section">
+        <div class="section-header">
+          <h2>分析结果</h2>
+          <div class="results-summary" id="results-summary">
+            <span class="summary-item critical">
+              <span class="count" id="critical-count">0</span>
+              <span class="label">严重</span>
+            </span>
+            <span class="summary-item high">
+              <span class="count" id="high-count">0</span>
+              <span class="label">高危</span>
+            </span>
+            <span class="summary-item medium">
+              <span class="count" id="medium-count">0</span>
+              <span class="label">中危</span>
+            </span>
+            <span class="summary-item low">
+              <span class="count" id="low-count">0</span>
+              <span class="label">低危</span>
+            </span>
+          </div>
+        </div>
+
+        <!-- Statistics Charts -->
+        <div class="charts-container">
+          <div class="chart-card">
+            <h3>问题分布</h3>
+            <canvas id="pie-chart"></canvas>
+          </div>
+          <div class="chart-card">
+            <h3>问题趋势</h3>
+            <canvas id="bar-chart"></canvas>
+          </div>
+        </div>
+
+        <!-- Issues Table -->
+        <div class="issues-container" id="issues-container">
+          <table class="issues-table" id="issues-table">
+            <thead>
+              <tr>
+                <th>严重度</th>
+                <th>类型</th>
+                <th>规则 ID</th>
+                <th>问题描述</th>
+                <th>位置</th>
+                <th>修复建议</th>
+              </tr>
+            </thead>
+            <tbody id="issues-tbody">
+              <!-- Issues will be inserted here -->
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Empty State -->
+        <div class="empty-state" id="empty-state">
+          <div class="empty-icon">📋</div>
+          <h3>暂无分析结果</h3>
+          <p>在左侧编辑器中输入代码，然后点击"一键分析"按钮</p>
+        </div>
+      </section>
+    </main>
+
+    <!-- Footer -->
+    <footer class="app-footer">
+      <p>CodeGuardian v0.1.0 - AI 代码守护者 | 所有检测逻辑运行在本地浏览器中</p>
+    </footer>
+  </div>
+
+  <!-- Loading Overlay -->
+  <div class="loading-overlay" id="loading-overlay">
+    <div class="loading-spinner"></div>
+    <p>正在分析代码...</p>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/javascript/javascript.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/python/python.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <script src="detector.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CodeGuardian - AI 代码守护者 (离线版)</title>
+  <style>
+    /* Inline all styles for offline use */
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    :root {
+      --primary: #3b82f6;
+      --secondary: #8b5cf6;
+      --bg: #0f172a;
+      --bg2: #1e293b;
+      --bg3: #334155;
+      --text: #f8fafc;
+      --text2: #94a3b8;
+      --border: #475569;
+      --critical: #dc2626;
+      --high: #d946ef;
+      --medium: #f59e0b;
+      --low: #3b82f6;
+    }
+    body { font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+    .container { max-width: 1400px; margin: 0 auto; padding: 1rem; }
+
+    /* Header */
+    header { display: flex; justify-content: space-between; align-items: center; padding: 1rem 0; border-bottom: 1px solid var(--border); margin-bottom: 1rem; flex-wrap: wrap; gap: 1rem; }
+    .logo { font-size: 1.5rem; font-weight: bold; background: linear-gradient(135deg, var(--primary), var(--secondary)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    .controls { display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap; }
+    select, button { padding: 0.5rem 1rem; border-radius: 6px; font-size: 0.9rem; cursor: pointer; }
+    select { background: var(--bg3); color: var(--text); border: 1px solid var(--border); }
+    .btn-primary { background: linear-gradient(135deg, var(--primary), var(--secondary)); color: white; border: none; font-weight: 600; display: flex; align-items: center; gap: 0.5rem; }
+    .btn-primary:hover { opacity: 0.9; }
+    .btn-secondary { background: var(--bg3); color: var(--text); border: 1px solid var(--border); }
+
+    /* Main layout */
+    .main { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; min-height: calc(100vh - 180px); }
+    @media (max-width: 900px) { .main { grid-template-columns: 1fr; } }
+
+    /* Panels */
+    .panel { background: var(--bg2); border-radius: 8px; padding: 1rem; border: 1px solid var(--border); display: flex; flex-direction: column; }
+    .panel-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem; padding-bottom: 0.75rem; border-bottom: 1px solid var(--border); }
+    .panel h2 { font-size: 1rem; color: var(--text2); }
+    .panel-actions { display: flex; gap: 0.5rem; }
+
+    /* Editor */
+    textarea { width: 100%; flex: 1; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 1rem; font-family: 'Fira Code', 'Consolas', monospace; font-size: 13px; line-height: 1.5; resize: none; min-height: 300px; }
+    textarea:focus { outline: 2px solid var(--primary); border-color: var(--primary); }
+
+    /* Results */
+    .summary { display: flex; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem; }
+    .summary-item { background: var(--bg3); padding: 0.75rem 1.25rem; border-radius: 6px; text-align: center; min-width: 70px; }
+    .summary-item .count { font-size: 1.5rem; font-weight: bold; }
+    .summary-item.critical .count { color: var(--critical); }
+    .summary-item.high .count { color: var(--high); }
+    .summary-item.medium .count { color: var(--medium); }
+    .summary-item.low .count { color: var(--low); }
+    .summary-item .label { font-size: 0.7rem; color: var(--text2); text-transform: uppercase; }
+
+    /* Charts */
+    .charts { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem; }
+    @media (max-width: 600px) { .charts { grid-template-columns: 1fr; } }
+    .chart { background: var(--bg3); padding: 1rem; border-radius: 6px; }
+    .chart h3 { font-size: 0.85rem; color: var(--text2); margin-bottom: 0.5rem; }
+    .chart canvas { max-height: 150px; }
+
+    /* Table */
+    .table-wrap { overflow-x: auto; flex: 1; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
+    th, td { padding: 0.6rem; text-align: left; border-bottom: 1px solid var(--border); }
+    th { background: var(--bg3); color: var(--text2); text-transform: uppercase; font-size: 0.7rem; }
+    tr:hover { background: rgba(59, 130, 246, 0.1); }
+    .badge { display: inline-block; padding: 0.2rem 0.5rem; border-radius: 4px; font-size: 0.7rem; font-weight: 600; text-transform: uppercase; }
+    .badge.critical { background: rgba(220,38,38,0.2); color: var(--critical); }
+    .badge.high { background: rgba(217,70,239,0.2); color: var(--high); }
+    .badge.medium { background: rgba(245,158,11,0.2); color: var(--medium); }
+    .badge.low { background: rgba(59,130,246,0.2); color: var(--low); }
+    .category { background: rgba(139,92,246,0.2); color: var(--secondary); padding: 0.2rem 0.5rem; border-radius: 4px; font-size: 0.7rem; }
+    .rule-id { font-family: monospace; color: var(--primary); font-weight: bold; }
+    .fix { color: #22c55e; font-size: 0.75rem; }
+    .location { color: var(--text2); font-family: monospace; }
+
+    /* Empty state */
+    .empty { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; padding: 2rem; text-align: center; color: var(--text2); }
+    .empty-icon { font-size: 3rem; margin-bottom: 1rem; opacity: 0.5; }
+    .empty h3 { margin-bottom: 0.5rem; }
+
+    /* Loading */
+    .loading { position: fixed; inset: 0; background: rgba(15,23,42,0.9); display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 1000; opacity: 0; visibility: hidden; transition: 0.3s; }
+    .loading.active { opacity: 1; visibility: visible; }
+    .spinner { width: 50px; height: 50px; border: 4px solid var(--bg3); border-top-color: var(--primary); border-radius: 50%; animation: spin 1s linear infinite; margin-bottom: 1rem; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Footer */
+    footer { text-align: center; padding: 1rem; color: var(--text2); font-size: 0.8rem; border-top: 1px solid var(--border); margin-top: 1rem; }
+
+    /* Hidden by default */
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="logo">🛡️ CodeGuardian</div>
+      <div class="controls">
+        <select id="lang">
+          <option value="typescript">TypeScript</option>
+          <option value="javascript">JavaScript</option>
+          <option value="python">Python</option>
+        </select>
+        <button class="btn-secondary" id="sampleBtn">示例</button>
+        <button class="btn-secondary" id="clearBtn">清空</button>
+        <button class="btn-primary" id="analyzeBtn">🔍 一键分析</button>
+      </div>
+    </header>
+
+    <div class="main">
+      <!-- Editor Panel -->
+      <div class="panel">
+        <div class="panel-header">
+          <h2>📝 代码输入</h2>
+        </div>
+        <textarea id="codeInput" placeholder="在此粘贴或输入代码..."></textarea>
+      </div>
+
+      <!-- Results Panel -->
+      <div class="panel">
+        <div class="panel-header">
+          <h2>📊 分析结果</h2>
+        </div>
+
+        <div id="resultsContent">
+          <div class="empty" id="emptyState">
+            <div class="empty-icon">📋</div>
+            <h3>暂无分析结果</h3>
+            <p>在左侧输入代码，点击"一键分析"按钮</p>
+          </div>
+
+          <div id="resultsData" class="hidden">
+            <div class="summary" id="summary"></div>
+            <div class="charts">
+              <div class="chart"><h3>问题分布</h3><canvas id="pieChart"></canvas></div>
+              <div class="chart"><h3>问题类型</h3><canvas id="barChart"></canvas></div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>严重度</th>
+                    <th>类型</th>
+                    <th>规则</th>
+                    <th>描述</th>
+                    <th>位置</th>
+                    <th>修复建议</th>
+                  </tr>
+                </thead>
+                <tbody id="issuesBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <footer>
+      CodeGuardian v0.1.0 | 离线版 - 所有检测逻辑在浏览器本地运行
+    </footer>
+  </div>
+
+  <div class="loading" id="loading">
+    <div class="spinner"></div>
+    <p>正在分析代码...</p>
+  </div>
+
+  <script>
+    // ==================== DETECTOR MODULE ====================
+    const Detector = (function() {
+      const rules = [
+        // HALLUCINATION RULES
+        { id:'HAL-001', name:'不存在API调用', severity:'critical', category:'hallucination', lang:['typescript','javascript','python'], desc:'调用了不存在的API或函数', patterns:[/findUserByIdNotExist/,/getFakeData/,/fetchNonExistentEndpoint/,/callFakeService/], fix:'请验证该函数在文档中是否存在' },
+        { id:'HAL-002', name:'错误依赖版本', severity:'high', category:'hallucination', lang:['typescript','javascript','python'], desc:'引用了不存在的包版本', patterns:[/999\.999\.999/,/0\.0\.0-unreleased/], fix:'请检查有效的版本号' },
+        { id:'HAL-003', name:'虚假函数名', severity:'critical', category:'hallucination', lang:['typescript','javascript','python'], desc:'函数名看起来是伪造的', patterns:[/fakeFunction/,/todoFunction/,/willBeImplemented/], fix:'请替换为正确的函数名' },
+        { id:'HAL-004', name:'错误模块路径', severity:'high', category:'hallucination', lang:['typescript','javascript'], desc:'从不存在的路径导入', patterns:[/@\/nonexistent/,/@\/fake-module/], fix:'请验证模块路径是否存在' },
+        { id:'HAL-005', name:'参数不匹配', severity:'medium', category:'hallucination', lang:['typescript','javascript','python'], desc:'函数参数数量不正确', patterns:[/\w+\(['"`],[^'"`]*\)/], fix:'请检查函数签名' },
+        { id:'HAL-006', name:'类型不兼容', severity:'medium', category:'hallucination', lang:['typescript','javascript'], desc:'值类型与期望类型不匹配', patterns:[/const\s+\w+:\s*string\s*=\s*\d+/], fix:'请转换值为正确类型' },
+        { id:'HAL-007', name:'未定义变量', severity:'critical', category:'hallucination', lang:['typescript','javascript','python'], desc:'引用了未定义的变量', patterns:[/\b(undifined|mispelled|typoVar)\w*\b/], fix:'请在使用前定义变量' },
+        { id:'HAL-008', name:'拼写错误', severity:'low', category:'hallucination', lang:['typescript','javascript','python'], desc:'标识符名称拼写错误', patterns:[/\bfucntion\b/,/\bdefin\b/,/\blenght\b/,/\bwidht\b/], fix:'请更正拼写' },
+        { id:'HAL-009', name:'不存在的方法', severity:'high', category:'hallucination', lang:['typescript','javascript'], desc:'调用了不存在的方法', patterns:[/\.toStrng/,/\.toLocaleLower/,/\.toLocaleUpper/], fix:'请检查库文档' },
+        { id:'HAL-010', name:'过时API', severity:'medium', category:'hallucination', lang:['typescript','javascript','python'], desc:'使用了已弃用的API', patterns:[/callback\(/,/\.success\(/,/\.error\(/], fix:'请更新为推荐API' },
+        // SECURITY RULES
+        { id:'SEC-001', name:'SQL注入', severity:'critical', category:'security', lang:['typescript','javascript','python'], desc:'SQL查询可能被注入攻击', patterns:[/query\s*=\s*[`'"].*\$\{/,/SELECT.*\+.*FROM/,/INSERT.*\+.*INTO/,/`SELECT.*\$\{.*\}`/], fix:'请使用参数化查询' },
+        { id:'SEC-002', name:'XSS漏洞', severity:'critical', category:'security', lang:['typescript','javascript'], desc:'可能存在跨站脚本攻击', patterns:[/\.innerHTML\s*=/,/document\.write/,/\.html\([^)]*\+[^)]*\)/], fix:'请使用textContent或清理输入' },
+        { id:'SEC-003', name:'硬编码凭据', severity:'critical', category:'security', lang:['typescript','javascript','python'], desc:'发现硬编码的密钥或密码', patterns:[/api[_-]?key\s*[:=]\s*['"][^'"]{8,}['"]/i,/(?:password|secret|token)\s*[:=]\s*['"][^'"]{4,}['"]/i,/sk-[A-Za-z0-9]{32,}/,/ghp_[A-Za-z0-9]{36}/], fix:'请使用环境变量' },
+        { id:'SEC-004', name:'不安全反序列化', severity:'high', category:'security', lang:['typescript','javascript','python'], desc:'不安全的反序列化可能导致代码执行', patterns:[/pickle\.loads/,/yaml\.load\(/,/\beval\(/,/new\s+Function/], fix:'请使用安全方法如yaml.safe_load' },
+        { id:'SEC-005', name:'路径遍历', severity:'high', category:'security', lang:['typescript','javascript','python'], desc:'文件路径可能被操纵', patterns:[/readFile\([^)]*\+[^)]*\)/,/open\([^)]*\+[^)]*\)/,/require\([^)]*\+[^)]*\)/], fix:'请使用path.join并验证路径' },
+        { id:'SEC-006', name:'命令注入', severity:'critical', category:'security', lang:['typescript','javascript','python'], desc:'Shell命令可能被注入', patterns:[/exec\([^'"`]*\+[^'"`]*\)/,/spawn\([^)]*shell\s*:\s*true/,/\`[^\`]*\$\{[^}]+\}[^\`]*\`/], fix:'请使用数组参数' },
+        { id:'SEC-007', name:'敏感信息泄露', severity:'high', category:'security', lang:['typescript','javascript','python'], desc:'敏感信息被记录', patterns:[/console\.log\([^)]*(?:password|secret|token|key)[^)]*\)/i], fix:'请从日志中移除敏感数据' },
+        { id:'SEC-008', name:'不安全加密', severity:'high', category:'security', lang:['typescript','javascript','python'], desc:'使用了不安全的加密算法', patterns:[/md5/i,/sha1(?!\w)/i,/\bDES\b/,/\bRC4\b/,/createCipher/], fix:'请使用AES-256等安全算法' },
+        { id:'SEC-009', name:'危险Eval', severity:'critical', category:'security', lang:['typescript','javascript','python'], desc:'使用eval可能导致代码注入', patterns:[/\beval\(/,/\bFunction\(/,/setTimeout\(['"`]/], fix:'避免使用eval' },
+        { id:'SEC-010', name:'CORS配置错误', severity:'medium', category:'security', lang:['typescript','javascript'], desc:'CORS允许所有来源', patterns:[/Access-Control-Allow-Origin\s*:\s*\*/,/origin\s*:\s*['"]\*['"]/], fix:'请指定精确的允许来源' },
+      ];
+
+      function analyze(code, lang) {
+        const issues = [];
+        const lines = code.split('\n');
+        for (const rule of rules) {
+          if (!rule.lang.includes(lang)) continue;
+          for (let i = 0; i < lines.length; i++) {
+            for (const p of rule.patterns) {
+              if (p.test(lines[i])) {
+                issues.push({ ruleId: rule.id, ruleName: rule.name, severity: rule.severity, category: rule.category, line: i + 1, message: rule.desc, fix: rule.fix });
+                break;
+              }
+            }
+          }
+        }
+        return issues;
+      }
+      return { analyze };
+    })();
+
+    // ==================== APP LOGIC ====================
+    const sampleCode = {
+      typescript:`// 示例TypeScript代码
+const API_KEY = 'sk-1234567890abcdef'; // SEC-003
+const query = \`SELECT * FROM users WHERE id = \${userId}\`; // SEC-001
+document.getElementById('x').innerHTML = input; // SEC-002
+eval(userCode); // SEC-009
+db.findUserByIdNotExist(id); // HAL-001
+fakeFunction(); // HAL-003`,
+      javascript:`// 示例JavaScript代码
+const PASSWORD = 'secret123'; // SEC-003
+const sql = "SELECT * FROM users WHERE name = '" + name + "'"; // SEC-001
+element.innerHTML = userInput; // SEC-002
+eval(code); // SEC-009
+exec('ls ' + dir); // SEC-006`,
+      python:`# 示例Python代码
+API_KEY = "sk-1234567890abcdefghijklmnop" # SEC-003
+query = f"SELECT * FROM users WHERE name = '{name}'" # SEC-001
+data = yaml.load(user_input) # SEC-004
+import pickle; pickle.loads(data) # SEC-004`
+    };
+
+    // Elements
+    const codeInput = document.getElementById('codeInput');
+    const langSelect = document.getElementById('lang');
+    const analyzeBtn = document.getElementById('analyzeBtn');
+    const sampleBtn = document.getElementById('sampleBtn');
+    const clearBtn = document.getElementById('clearBtn');
+    const loading = document.getElementById('loading');
+    const emptyState = document.getElementById('emptyState');
+    const resultsData = document.getElementById('resultsData');
+    const summary = document.getElementById('summary');
+    const issuesBody = document.getElementById('issuesBody');
+
+    // Charts
+    let pieChart, barChart;
+    function initCharts() {
+      const pieCtx = document.getElementById('pieChart').getContext('2d');
+      const barCtx = document.getElementById('barChart').getContext('2d');
+      pieChart = new Chart(pieCtx, { type: 'doughnut', data: { labels:['严重','高危','中危','低危'], datasets:[{ data:[0,0,0,0], backgroundColor:['#dc2626','#d946ef','#f59e0b','#3b82f6'], borderWidth:0 }] }, options: { responsive:true, plugins:{ legend:{ position:'bottom', labels:{ color:'#94a3b8' } } } } });
+      barChart = new Chart(barCtx, { type: 'bar', data: { labels:['幻影检测','安全漏洞'], datasets:[{ data:[0,0], backgroundColor:['#8b5cf6','#ef4444'], borderRadius:4 }] }, options: { responsive:true, scales:{ y:{ beginAtZero:true, ticks:{ color:'#64748b', stepSize:1 }, grid:{ color:'#334155' } }, x:{ ticks:{ color:'#94a3b8' }, grid:{ display:false } } }, plugins:{ legend:{ display:false } } } });
+    }
+
+    // Run analysis
+    function runAnalysis() {
+      const code = codeInput.value.trim();
+      if (!code) { alert('请输入代码'); return; }
+      loading.classList.add('active');
+      setTimeout(() => {
+        const issues = Detector.analyze(code, langSelect.value);
+        displayResults(issues);
+        loading.classList.remove('active');
+      }, 300);
+    }
+
+    // Display results
+    function displayResults(issues) {
+      const counts = { critical:0, high:0, medium:0, low:0 };
+      const categories = { hallucination:0, security:0 };
+      issues.forEach(i => { counts[i.severity]++; categories[i.category]++; });
+
+      if (issues.length === 0) {
+        emptyState.classList.remove('hidden');
+        resultsData.classList.add('hidden');
+        return;
+      }
+
+      emptyState.classList.add('hidden');
+      resultsData.classList.remove('hidden');
+
+      summary.innerHTML = `
+        <div class="summary-item critical"><div class="count">${counts.critical}</div><div class="label">严重</div></div>
+        <div class="summary-item high"><div class="count">${counts.high}</div><div class="label">高危</div></div>
+        <div class="summary-item medium"><div class="count">${counts.medium}</div><div class="label">中危</div></div>
+        <div class="summary-item low"><div class="count">${counts.low}</div><div class="label">低危</div></div>
+      `;
+
+      pieChart.data.datasets[0].data = [counts.critical, counts.high, counts.medium, counts.low];
+      pieChart.update();
+      barChart.data.datasets[0].data = [categories.hallucination, categories.security];
+      barChart.update();
+
+      const severityOrder = { critical:0, high:1, medium:2, low:3 };
+      issues.sort((a,b) => severityOrder[a.severity] - severityOrder[b.severity]);
+
+      const sevText = { critical:'严重', high:'高危', medium:'中危', low:'低危' };
+      const catText = { hallucination:'幻影', security:'安全' };
+
+      issuesBody.innerHTML = issues.map(i => `
+        <tr>
+          <td><span class="badge ${i.severity}">${sevText[i.severity]}</span></td>
+          <td><span class="category">${catText[i.category]}</span></td>
+          <td><span class="rule-id">${i.ruleId}</span></td>
+          <td>${i.message}</td>
+          <td><span class="location">行${i.line}</span></td>
+          <td><span class="fix">${i.fix}</span></td>
+        </tr>
+      `).join('');
+    }
+
+    // Event listeners
+    analyzeBtn.addEventListener('click', runAnalysis);
+    sampleBtn.addEventListener('click', () => { codeInput.value = sampleCode[langSelect.value]; });
+    clearBtn.addEventListener('click', () => {
+      codeInput.value = '';
+      emptyState.classList.remove('hidden');
+      resultsData.classList.add('hidden');
+      if (pieChart) { pieChart.data.datasets[0].data = [0,0,0,0]; pieChart.update(); barChart.data.datasets[0].data = [0,0]; barChart.update(); }
+    });
+
+    // Init
+    initCharts();
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+</body>
+</html>
